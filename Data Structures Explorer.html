@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Data Structures Explorer</title>
+<style>
+:root{--bg:#f6f5f0;--fg:#1c1c1a;--mut:#6a6962;--card:#fff;--ac:#0f766e;--ac2:#d97706;--bd:#dedcd2;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141513;--fg:#ecebe4;--mut:#9b9a92;--card:#1f201d;--ac:#2dd4bf;--ac2:#fbbf24;--bd:#34352f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141513;--fg:#ecebe4;--mut:#9b9a92;--card:#1f201d;--ac:#2dd4bf;--ac2:#fbbf24;--bd:#34352f;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 Georgia,"Times New Roman",serif}
+header{padding:22px 16px 6px;max-width:820px;margin:auto}
+h1{margin:0;font-size:1.6rem;letter-spacing:-.02em}
+header p{margin:4px 0 0;color:var(--mut);font-family:system-ui,sans-serif;font-size:.9rem}
+nav{display:flex;gap:8px;overflow-x:auto;padding:12px 16px;max-width:820px;margin:auto}
+nav button{flex:none;font:600 .85rem system-ui,sans-serif;padding:8px 14px;border-radius:99px;border:1px solid var(--bd);background:var(--card);color:var(--fg);cursor:pointer}
+nav button.on{background:var(--ac);color:var(--bg);border-color:var(--ac)}
+main{max-width:820px;margin:auto;padding:4px 16px 40px}
+h2{margin:8px 0 2px;font-size:1.35rem}
+main>p{margin:4px 0 12px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.ctl button,.ctl select,.ctl input{font:600 .9rem system-ui,sans-serif;padding:9px 13px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg)}
+.ctl button{cursor:pointer;border-color:var(--ac);color:var(--ac)}
+.ctl input{width:96px;font-weight:400}
+.viz{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;min-height:150px;overflow-x:auto}
+.mut,#log{color:var(--mut);font:.9rem system-ui,sans-serif}
+.cx{font:600 .85rem system-ui,sans-serif;color:var(--ac)}
+.col{display:flex;flex-direction:column-reverse;align-items:center;gap:5px}
+.row{display:flex;align-items:center;gap:6px;width:max-content;min-width:100%}
+.box{min-width:54px;padding:9px 10px;border:2px solid var(--ac);border-radius:8px;text-align:center;font:600 1rem system-ui,sans-serif}
+.box small{display:block;font-size:.65rem;font-weight:400;color:var(--mut)}
+.box.hi{background:color-mix(in srgb,var(--ac) 30%,var(--card))}
+.ar{color:var(--mut)}
+.nul{color:var(--mut);font:.8rem system-ui,sans-serif}
+.tag{color:var(--ac2);font:600 .8rem system-ui,sans-serif}
+.pegs{display:flex;justify-content:space-around;align-items:flex-end;height:190px}
+.peg{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:33%;height:100%;font:600 .9rem system-ui,sans-serif}
+.peg .st{display:flex;flex-direction:column-reverse;align-items:center;gap:2px;border-bottom:4px solid var(--mut);padding-bottom:2px;width:100%;flex:1;justify-content:flex-start}
+.disk{height:18px;border-radius:5px}
+.wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.g{border-collapse:collapse;font:1rem system-ui,sans-serif}
+.g td,.g th{border:1px solid var(--bd);padding:7px 12px;text-align:center;min-width:42px}
+.g td{cursor:pointer;color:var(--mut)}
+.g td.nz{color:var(--fg);font-weight:700;background:color-mix(in srgb,var(--ac) 25%,var(--card))}
+svg line{stroke:var(--mut);stroke-width:2}
+svg text{fill:var(--fg);text-anchor:middle;font:600 14px system-ui,sans-serif}
+svg .bf{fill:var(--ac2);font-size:10px}
+.nd{fill:var(--card);stroke:var(--ac);stroke-width:2}
+.nd.seen{fill:color-mix(in srgb,var(--ac) 35%,var(--card))}
+.nd.cur{fill:color-mix(in srgb,var(--ac2) 60%,var(--card))}
+</style></head>
+<body>
+<header><h1>Data Structures Explorer</h1><p>Tap a topic, then play with it.</p></header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<script>
+const $=s=>document.querySelector(s);
+const log=t=>{$('#log').textContent=t};
+const num=s=>{const i=$('#in'),t=i.value.trim();i.value='';return t===''?(s?null:1+Math.floor(Math.random()*99)):parseInt(t)};
+const IN='<input id="in" type="number" inputmode="numeric" placeholder="value">';
+const B=(l,f)=>`<button onclick="A.${f}()">${l}</button>`;
+const box=(x,t)=>`<div class="box">${x}${t?`<small>${t}</small>`:''}</div>`;
+let A,note='';
+/* ---------- tree helpers ---------- */
+const H=n=>n?n.h:0,up=n=>n.h=1+Math.max(H(n.l),H(n.r)),bf=n=>H(n.l)-H(n.r);
+function ins(n,v){if(!n)return{v};if(v<n.v)n.l=ins(n.l,v);else if(v>n.v)n.r=ins(n.r,v);return n}
+function del(n,v){if(!n)return n;if(v<n.v)n.l=del(n.l,v);else if(v>n.v)n.r=del(n.r,v);else{if(!n.l)return n.r;if(!n.r)return n.l;let m=n.r;while(m.l)m=m.l;n.v=m.v;n.r=del(n.r,m.v)}return n}
+function rr(y){const x=y.l;y.l=x.r;x.r=y;up(y);up(x);return x}
+function rl(x){const y=x.r;x.r=y.l;y.l=x;up(x);up(y);return y}
+function avl(n,v){if(!n)return{v,h:1};if(v<n.v)n.l=avl(n.l,v);else if(v>n.v)n.r=avl(n.r,v);else return n;up(n);const b=bf(n);
+if(b>1&&v<n.l.v){note='Right rotation (left-left case)';return rr(n)}
+if(b<-1&&v>n.r.v){note='Left rotation (right-right case)';return rl(n)}
+if(b>1){n.l=rl(n.l);note='Left-right double rotation';return rr(n)}
+if(b<-1){n.r=rr(n.r);note='Right-left double rotation';return rl(n)}
+return n}
+function tree(r,o={}){
+if(!r)return'<span class="mut">Tree is empty. Insert a value.</span>';
+let c=0,md=0;
+(function f(n,d){if(n.l)f(n.l,d+1);n.x=c++;n.d=d;md=Math.max(md,d);if(n.r)f(n.r,d+1)})(r,0);
+let L='',N='';
+(function g(n){n.X=n.x*48+34;n.Y=n.d*62+30;
+[n.l,n.r].forEach(k=>{if(k){g(k);L+=`<line x1="${n.X}" y1="${n.Y}" x2="${k.X}" y2="${k.Y}"/>`}});
+const cl=o.cur===n.v?'cur':(o.seen&&o.seen.includes(n.v)?'seen':'');
+N+=`<circle cx="${n.X}" cy="${n.Y}" r="17" class="nd ${cl}"/><text x="${n.X}" y="${n.Y+5}">${n.v}</text>`;
+if(o.bf)N+=`<text class="bf" x="${n.X}" y="${n.Y+31}">bf ${bf(n)}</text>`})(r);
+const W=c*48+20,Hh=(md+1)*62+20;
+return`<svg width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}">${L}${N}</svg>`}
+/* ---------- linked list factory ---------- */
+const LL=circ=>({init(){this.s=[]},
+draw(){const s=this.s;$('#v').innerHTML=s.length?`<div class="row"><span class="tag">head</span>${s.map(x=>box(x)+'<span class="ar">→</span>').join('')}${circ?'<span class="tag">↺ back to head</span>':'<span class="nul">NULL</span>'}</div>`:'<span class="mut">Empty list</span>'},
+ih(){if(this.s.length>=8)return log('List is full in this view (8 nodes)');this.s.unshift(num());this.draw();log('Inserted at head')},
+it(){if(this.s.length>=8)return log('List is full in this view (8 nodes)');this.s.push(num());this.draw();log(circ?'Inserted at tail; tail now points to head':'Inserted at tail')},
+dh(){if(!this.s.length)return log('Underflow: list is empty');log('Deleted '+this.s.shift()+' from head');this.draw()},
+dt(){if(!this.s.length)return log('Underflow: list is empty');log('Deleted '+this.s.pop()+' from tail');this.draw()}});
+const LC=IN+B('Insert head','ih')+B('Insert tail','it')+B('Delete head','dh')+B('Delete tail','dt');
+/* ---------- topics ---------- */
+const T=[
+{n:'Stack',d:'Last In, First Out (LIFO). Items go in and out only at the top, like a pile of plates.',cx:'Push, pop, peek: O(1)',ctl:IN+B('Push','push')+B('Pop','pop')+B('Peek','peek'),
+init(){this.s=[]},
+draw(){const s=this.s;$('#v').innerHTML=s.length?`<div class="col">${s.map((x,i)=>`<div class="box ${i==s.length-1?'hi':''}">${x}${i==s.length-1?'<small>top</small>':''}</div>`).join('')}</div>`:'<span class="mut">Stack is empty</span>'},
+push(){if(this.s.length>=8)return log('Stack overflow! Capacity is 8');this.s.push(num());this.draw();log('Pushed')},
+pop(){if(!this.s.length)return log('Stack underflow! Nothing to pop');log('Popped '+this.s.pop());this.draw()},
+peek(){log(this.s.length?'Top element is '+this.s[this.s.length-1]:'Stack is empty')}},
+
+{n:'Tower of Hanoi',d:'Move every disk from A to C, one at a time, never putting a larger disk on a smaller one. A classic recursion problem.',cx:'Minimum moves: 2ⁿ − 1',
+ctl:'<select id="n" onchange="A.reset()">'+[2,3,4,5].map(n=>`<option ${n==3?'selected':''}>${n}</option>`).join('')+'</select>'+B('Step','step')+B('Auto play','auto')+B('Reset','reset'),
+init(){this.reset()},
+reset(){clearInterval(this.t);const n=+$('#n').value;this.p=[Array.from({length:n},(_,i)=>n-i),[],[]];this.m=[];const h=(k,a,b,c)=>{if(!k)return;h(k-1,a,c,b);this.m.push([a,c]);h(k-1,b,a,c)};h(n,0,1,2);this.i=0;this.draw();log(`Needs ${this.m.length} moves. Tap Step or Auto play.`)},
+step(){if(this.i>=this.m.length)return log('Solved in '+this.m.length+' moves!');const[f,t]=this.m[this.i++],d=this.p[f].pop();this.p[t].push(d);this.draw();log(`Move ${this.i}/${this.m.length}: disk ${d} from ${'ABC'[f]} to ${'ABC'[t]}`)},
+auto(){clearInterval(this.t);this.t=setInterval(()=>{this.i>=this.m.length?clearInterval(this.t):this.step()},700)},
+draw(){$('#v').innerHTML='<div class="pegs">'+this.p.map((p,i)=>`<div class="peg"><div class="st">${p.map(d=>`<div class="disk" style="width:${26+d*20}px;background:hsl(${d*50+140} 60% 52%)"></div>`).join('')}</div>${'ABC'[i]}</div>`).join('')+'</div>'}},
+
+{n:'Queue',d:'First In, First Out (FIFO). Items join at the rear and leave from the front, like a line at a counter.',cx:'Enqueue, dequeue: O(1)',ctl:IN+B('Enqueue','enq')+B('Dequeue','deq')+B('Peek front','peek'),
+init(){this.s=[]},
+draw(){const s=this.s;$('#v').innerHTML=s.length?`<div class="row">${s.map((x,i)=>box(x,(i==0?'front':'')+(i==0&&i==s.length-1?' / ':'')+(i==s.length-1?'rear':''))).join('')}</div>`:'<span class="mut">Queue is empty</span>'},
+enq(){if(this.s.length>=8)return log('Queue is full (capacity 8)');this.s.push(num());this.draw();log('Enqueued at rear')},
+deq(){if(!this.s.length)return log('Queue underflow! Nothing to remove');log('Dequeued '+this.s.shift());this.draw()},
+peek(){log(this.s.length?'Front element is '+this.s[0]:'Queue is empty')}},
+
+{n:'Singly Linked List',d:'Nodes hold a value and a pointer to the next node. The last node points to NULL.',cx:'Insert/delete at head: O(1) · at tail: O(n) without a tail pointer',ctl:LC,...LL(0)},
+
+{n:'Sparse Matrix',d:'A matrix where most entries are zero. Store only the non-zero values as (row, column, value) triplets to save memory. Tap a cell to change it.',cx:'Space: O(k) for k non-zero values instead of O(m×n)',ctl:B('Randomize','init')+B('Clear','clr'),
+init(){this.m=Array.from({length:4},()=>Array.from({length:5},()=>Math.random()<.25?1+Math.floor(Math.random()*9):0));if($('#v'))this.draw()},
+clr(){this.m=this.m.map(r=>r.map(()=>0));this.draw()},
+tg(i,j){this.m[i][j]=this.m[i][j]?0:1+Math.floor(Math.random()*9);this.draw()},
+draw(){const m=this.m,t=[];m.forEach((r,i)=>r.forEach((v,j)=>v&&t.push([i,j,v])));
+$('#v').innerHTML=`<div class="wrap"><table class="g">${m.map((r,i)=>'<tr>'+r.map((v,j)=>`<td class="${v?'nz':''}" onclick="A.tg(${i},${j})">${v}</td>`).join('')+'</tr>').join('')}</table><table class="g"><tr><th>Row</th><th>Col</th><th>Value</th></tr>${t.map(x=>'<tr>'+x.map(y=>`<td style="cursor:default">${y}</td>`).join('')+'</tr>').join('')}</table></div>`;
+log(`Stored ${t.length} non-zero values instead of ${m.length*m[0].length} cells.`)}},
+
+{n:'Circular Singly Linked List',d:'Like a singly linked list, but the last node points back to the head, so there is no NULL and you can loop forever.',cx:'Insert at head/tail: O(1) with a tail pointer',ctl:LC,...LL(1)},
+
+{n:'Tree Traversal',d:'Visit every node of a tree in a fixed order. Pick one and watch it run.',cx:'Every traversal: O(n)',
+ctl:[['Inorder','in'],['Preorder','pre'],['Postorder','post'],['Level order','lvl']].map(x=>`<button onclick="A.go('${x[1]}')">${x[0]}</button>`).join('')+B('New tree','nw'),
+init(){clearInterval(this.t);this.r=null;const s=new Set;while(s.size<7)s.add(10+Math.floor(Math.random()*80));[...s].forEach(v=>this.r=ins(this.r,v))},
+nw(){this.init();this.draw()},
+draw(){$('#v').innerHTML=tree(this.r);log('Inorder: Left, Root, Right · Preorder: Root, Left, Right · Postorder: Left, Right, Root')},
+go(k){clearInterval(this.t);const o=[],f=n=>{if(!n)return;k=='pre'&&o.push(n.v);f(n.l);k=='in'&&o.push(n.v);f(n.r);k=='post'&&o.push(n.v)};
+if(k=='lvl'){const q=[this.r];while(q.length){const n=q.shift();o.push(n.v);n.l&&q.push(n.l);n.r&&q.push(n.r)}}else f(this.r);
+let i=0;this.t=setInterval(()=>{if(i>o.length)return clearInterval(this.t);$('#v').innerHTML=tree(this.r,{seen:o.slice(0,i),cur:o[i-1]});log('Visited: '+o.slice(0,i).join(' → '));i++},800)}},
+
+{n:'Binary Tree',d:'Every node has at most two children. Here values fill level by level, left to right, forming a complete binary tree.',cx:'Height of a complete tree: O(log n)',ctl:IN+B('Insert','ins')+B('Remove last','rm')+B('Clear','clr'),
+init(){this.a=[]},
+mk(i){return i<this.a.length?{v:this.a[i],l:this.mk(2*i+1),r:this.mk(2*i+2)}:null},
+draw(){$('#v').innerHTML=tree(this.mk(0))},
+ins(){if(this.a.length>=15)return log('This view holds up to 15 nodes');this.a.push(num());this.draw();log('Node at index i has children at 2i+1 and 2i+2')},
+rm(){this.a.pop();this.draw()},clr(){this.a=[];this.draw()}},
+
+{n:'Binary Search Tree',d:'Left subtree holds smaller values, right subtree holds larger ones, which makes searching fast when the tree is balanced.',cx:'Search/insert/delete: O(log n) average, O(n) worst case',ctl:IN+B('Insert','ins')+B('Delete','del')+B('Search','find')+B('Sample','smp'),
+init(){this.r=null},
+draw(){$('#v').innerHTML=tree(this.r)},
+ins(){this.r=ins(this.r,num());this.draw();log('Inserted')},
+del(){const v=num(1);if(v==null)return log('Enter a value first');this.r=del(this.r,v);this.draw();log('Deleted '+v+' if it was present')},
+find(){const v=num(1);if(v==null)return log('Enter a value first');let n=this.r;const p=[];while(n){p.push(n.v);if(v==n.v)break;n=v<n.v?n.l:n.r}$('#v').innerHTML=tree(this.r,{seen:p,cur:n?v:null});log(n?`Found ${v} after ${p.length} comparisons`:`${v} not found`)},
+smp(){this.r=null;[50,30,70,20,40,60,80].forEach(v=>this.r=ins(this.r,v));this.draw()}},
+
+{n:'AVL Tree',d:'A self-balancing BST. After each insert, if a node balance factor (bf = left height − right height) leaves −1…1, rotations fix it.',cx:'Search/insert/delete: O(log n) guaranteed',ctl:IN+B('Insert','ins')+B('Sample','smp')+B('Clear','clr'),
+init(){this.r=null},
+draw(){$('#v').innerHTML=tree(this.r,{bf:1})},
+ins(){note='';this.r=avl(this.r,num());this.draw();log(note||'Balanced, no rotation needed')},
+smp(){this.r=null;note='';[10,20,30,40,50,25].forEach(v=>this.r=avl(this.r,v));this.draw();log('Inserted 10, 20, 30, 40, 50, 25. A plain BST would be a chain.')},
+clr(){this.r=null;this.draw()}}
+];
+function show(i){
+if(A&&A.t)clearInterval(A.t);A=T[i];
+document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('on',j==i));
+$('#main').innerHTML=`<h2>${A.n}</h2><p>${A.d}</p><div class="ctl">${A.ctl}</div><div id="v" class="viz"></div><p id="log"></p><p class="cx">${A.cx}</p>`;
+A.init&&A.init();A.draw()}
+$('#nav').innerHTML=T.map((t,i)=>`<button onclick="show(${i})">${t.n.replace('Singly Linked List','SLL').replace('Circular SLL','CSLL').replace('Circular Singly Linked List','CSLL').replace('Tower of Hanoi','TOH').replace('Sparse Matrix','Sparse').replace('Tree Traversal','Traversal').replace('Binary Search Tree','BST').replace('Binary Tree','BT').replace('AVL Tree','AVL')}</button>`).join('');
+show(0);
+</script>
+</body></html>
